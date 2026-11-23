@@ -1,0 +1,12 @@
+node_modules/
+*.mp4
+*.webm
+*.wav
+video/
+corpus/
+bench/
+*.zip
+PLAN.md
+STATE.md
+test-results/
+__pycache__/
