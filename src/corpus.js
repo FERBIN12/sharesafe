@@ -441,3 +441,115 @@ export function makeSample() {
 }
 
 export const DETECTOR_IDS = ['aws_access_key', 'aws_secret_key', 'github_token', 'google_api_key', 'stripe_key', 'slack_token', 'ai_api_key', 'private_key', 'jwt', 'generic_secret', 'email', 'phone', 'home_path', 'git_remote', 'sensitive_file', 'exif_gps'];
+
+// ---- "Wild" split: file shapes written AFTER v2 was frozen, never used while tuning v1 -> v2. ----
+const W = {};
+W.compose = (r, p, root) => {
+  const d = new Doc(`${root}/docker-compose.yml`);
+  d.add('services:'); d.add('  db:'); d.add(`    image: postgres@sha256:${fake.sha256(r)}`);
+  d.add('    environment:'); d.add(`      - POSTGRES_PASSWORD=${fake.password(r)}`, 'generic_secret');
+  d.add(`      MYSQL_ROOT_PASSWORD: "${fake.password(r)}"`, 'generic_secret');
+  d.add('    ports: ["5432:5432"]'); d.add(`    volumes: ["/home/${p.user}/pgdata:/var/lib/postgresql/data"]`, 'home_path');
+  return d.done();
+};
+W.tfvars = (r, p, root) => {
+  const d = new Doc(`${root}/infra/terraform.tfvars`);
+  d.add('region = "us-west-2"');
+  d.add(`aws_access_key = "${fake.awsKey(r)}"`, 'aws_access_key');
+  d.add(`aws_secret_key = "${fake.awsSecret(r)}"`, 'aws_secret_key');
+  d.add(`db_password    = "${fake.password(r)}"`, 'generic_secret');
+  d.add('instance_type = "t3.micro"');
+  return d.done();
+};
+W.awsCreds = (r, p, root) => {
+  const d = new Doc(`${root}/.aws/credentials`);
+  d.labels.push({ path: d.path, detector: 'sensitive_file', line: 0 });
+  d.add('[default]'); d.add(`aws_access_key_id = ${fake.awsKey(r)}`, 'aws_access_key'); d.add(`aws_secret_access_key = ${fake.awsSecret(r)}`, 'aws_secret_key');
+  return d.done();
+};
+W.springProps = (r, p, root) => {
+  const d = new Doc(`${root}/src/main/resources/application.properties`);
+  d.add('server.port=8080'); d.add('spring.datasource.url=jdbc:postgresql://db:5432/app');
+  d.add('spring.datasource.username=app'); d.add(`spring.datasource.password=${fake.password(r)}`, 'generic_secret');
+  d.add(`spring.mail.username=${p.email}`, 'email'); d.add('spring.mail.password=${MAIL_PASSWORD}');
+  return d.done();
+};
+W.k8sSecret = (r, p, root) => {
+  const d = new Doc(`${root}/k8s/secret.yaml`);
+  d.add('apiVersion: v1'); d.add('kind: Secret'); d.add('metadata:'); d.add('  name: app-secrets'); d.add('data:');
+  d.add(`  password: ${btoa(fake.password(r))}`, 'generic_secret');
+  d.add(`  api-token: ${btoa(r.str(24, AN))}`, 'generic_secret');
+  return d.done();
+};
+W.contacts = (r, p, root, others) => {
+  const d = new Doc(`${root}/data/contacts.csv`);
+  d.add('name,email,phone,signup');
+  for (let i = 0, n = r.int(5, 15); i < n; i++) {
+    const o = r.pick(others); const ph = r.pick([o.phone, `(${r.int(201, 989)})${r.int(201, 989)}-${r.str(4, DG)}`, `+33 6 ${r.str(2, DG)} ${r.str(2, DG)} ${r.str(2, DG)} ${r.str(2, DG)}`]);
+    d.add(`${o.f} ${o.l},${o.email},${ph},2026-${String(r.int(1, 12)).padStart(2, '0')}-${String(r.int(1, 28)).padStart(2, '0')}`, 'email', 'phone');
+  }
+  return d.done();
+};
+W.crash = (r, p, root) => {
+  const d = new Doc(`${root}/logs/crash-report.txt`);
+  d.add(`Process: app [${r.int(1000, 99999)}]`);
+  d.add(`Path: /Users/${p.user}/Applications/App.app/Contents/MacOS/app`, 'home_path');
+  d.add(`Thread 0 crashed at 0x${r.str(12, HEX)}`);
+  d.add(`  at load (C:/Users/${p.user}/dev/app/src/load.js:${r.int(1, 300)}:${r.int(1, 80)})`, 'home_path');
+  d.add(`  at main (file:///home/${p.user}/dev/app/index.js:12:5)`, 'home_path');
+  d.add(`Build UUID: ${fake.uuid(r)}  Uptime: ${r.int(1000000000, 9999999999)} ms`);
+  return d.done();
+};
+W.bugReport = (r, p, root) => {
+  const d = new Doc(`${root}/BUG_REPORT.md`);
+  d.add('## What happened'); d.add('The upload fails with 401. Here is my config:');
+  d.add(`token: ${fake.github(r)}`, 'github_token');
+  d.add(`I also tried the bot token ${fake.slackToken(r)} with the same result.`, 'slack_token');
+  d.add(`Call me at ${r.int(201, 989)} ${r.int(201, 989)} ${r.str(4, DG)} if you need logs.`, 'phone');
+  d.add('The token budget is 4096 tokens per request; password: required (min 8 chars).');
+  d.add('password: ********');
+  return d.done();
+};
+W.npmrc = (r, p, root) => {
+  const d = new Doc(`${root}/.npmrc`);
+  d.add(`//registry.npmjs.org/:_authToken=npm_${r.str(36, AN)}`, 'generic_secret');
+  d.add('save-exact=true');
+  return d.done();
+};
+W.styles = (r, p, root) => {
+  const d = new Doc(`${root}/web/styles.css`);
+  d.add(`.sk-loading-spinner-container-wrapper-outer { color: #${r.str(6, HEX)}; }`);
+  d.add(`.icon { background: url("data:image/svg+xml;base64,${fake.b64(r, 200)}"); }`);
+  d.add(`@font-face { src: url("fonts/inter.${r.str(20, HEX)}.woff2"); }`);
+  d.add('<path d="M100 200 300 400 L 123 456 7890 Z"/>');
+  d.add('/* ISBN 978-0-306-40615-7, see RFC 4122 */');
+  return d.done();
+};
+W.pkgJson = (r, p, root) => {
+  const d = new Doc(`${root}/package.json`);
+  d.add('{'); d.add('  "name": "app",'); d.add(`  "author": "${p.f} ${p.l} <${p.email}>",`, 'email');
+  d.add('  "repository": "git+https://github.com/acme/app.git",'); d.add('  "scripts": { "test": "node --test" }'); d.add('}');
+  return d.done();
+};
+W.gitLog = (r, p, root, others) => {
+  const d = new Doc(`${root}/docs/gitlog.txt`);
+  for (let i = 0; i < r.int(3, 6); i++) { const o = r.pick(others); d.add(`commit ${fake.sha1(r)}`); d.add(`Author: ${o.f} ${o.l} <${o.email}>`, 'email'); d.add(''); }
+  d.add(`remote: git remote add origin git@github.com:${p.gh}/app.git`, 'git_remote');
+  return d.done();
+};
+W.html = (r, p, root) => {
+  const d = new Doc(`${root}/web/contact.html`);
+  d.add(`<a href="mailto:${p.email}">Email me</a>`, 'email');
+  d.add('<img src="/img/hero@2x.webp" alt="">');
+  d.add(`<script>const firebaseConfig = { apiKey: "${fake.google(r)}", projectId: "app" };</script>`, 'google_api_key');
+  return d.done();
+};
+const WILD = Object.keys(W);
+export function makeWildCorpus(seed = 3, nProjects = 40) {
+  const r = rng(seed); const files = [];
+  for (let i = 0; i < nProjects; i++) {
+    const p = person(r); const others = [p, person(r), person(r)];
+    for (const k of WILD) if (r.chance(0.7)) for (const f of [].concat(W[k](r, p, `w${String(i).padStart(3, '0')}`, others))) files.push(f);
+  }
+  return { files: files.map(({ path, content }) => ({ path, content })), labels: files.flatMap((f) => f.labels) };
+}

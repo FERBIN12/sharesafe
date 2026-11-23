@@ -2,7 +2,7 @@
 import { DETECTORS, ALL, KNOWN_EXAMPLES, sensitiveFileName } from './detectors.js';
 import { readExifGps, isJpeg } from './exif.js';
 
-export const VERSION = 'v2';
+export const VERSION = 'v3';
 
 // v2: a finding whose span sits inside a more specific finding is dropped (a Stripe key inside SECRET=... is one finding, not two).
 const RANK = { generic_secret: 1, email: 1, phone: 1, home_path: 1, git_remote: 2 };

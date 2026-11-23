@@ -19,7 +19,7 @@ export const KNOWN_EXAMPLES = new Set([
 const g = (src, flags = 'g') => new RegExp(src, flags);
 
 // v2: placeholder text that docs and templates put where a real value would go.
-export const PLACEHOLDER = /x{5,}|X{5,}|\*{4,}|\.{3}|0{8,}|<[^>]*>|\$\{|\{\{|%[A-Za-z_]+%|\byour|example|changeme|placeholder|dummy|redacted|replace[_-]?me|insert[_-]|\btodo\b/i;
+export const PLACEHOLDER = /x{5,}|X{5,}|\*{4,}|\.{3}|0{8,}|<[^>]*>|\$\{|\{\{|^%[A-Za-z_]+%$|\byour|example|changeme|placeholder|dummy|redacted|replace[_-]?me|insert[_-]|\btodo\b/i;
 const notPlaceholder = (v) => !PLACEHOLDER.test(v);
 
 // v2: generic secret values that are really code, references or config words, not secrets.
@@ -49,7 +49,10 @@ export const DETECTORS = [
   { id: 'slack_token', label: 'Slack token / webhook', severity: 'high',
     re: g('\\bxox[abposr]-[0-9A-Za-z-]{10,120}|https://hooks\\.slack\\.com/services/T[A-Z0-9]+/B[A-Z0-9]+/[A-Za-z0-9]+'), keep: notPlaceholder },
   { id: 'ai_api_key', label: 'OpenAI / Anthropic API key', severity: 'high',
-    re: g('\\bsk-(?:ant-[a-z]+\\d*-)?(?:proj-)?[A-Za-z0-9_-]{32,}'), keep: notPlaceholder },
+    // v3: legacy keys are 48 alphanumerics with no hyphens; newer ones carry a known prefix. A CSS class like
+    // sk-loading-spinner-container-... used to match. Keys are random, so they mix upper and lower case.
+    re: g('\\bsk-(?:ant-(?:api|admin)\\d{2}-[A-Za-z0-9_-]{80,}|(?:proj|svcacct|admin)-[A-Za-z0-9_-]{40,}|[A-Za-z0-9]{40,})(?![A-Za-z0-9_-])'),
+    keep: (v) => notPlaceholder(v) && /[A-Z]/.test(v) && /[a-z]/.test(v) },
   { id: 'private_key', label: 'Private key block', severity: 'high',
     re: g('-----BEGIN (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----[\\s\\S]*?(?:-----END (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----|$)') },
   { id: 'jwt', label: 'JSON Web Token', severity: 'medium',
@@ -66,7 +69,10 @@ export const DETECTORS = [
     keep: (v) => { const [local, domain] = v.split('@'); return !DOC_DOMAIN.test(domain) && !FILE_TLD.test(v) && !/^(?:no-?reply|git|example|user|test)$/i.test(local); } },
   { id: 'phone', label: 'Phone number', severity: 'low',
     re: g('(?<![\\w.+/-])(?:(?:\\+1[\\s.-]?)?(?:\\(\\d{3}\\)\\s?|\\d{3}[\\s.-])\\d{3}[\\s.-]\\d{4}|\\+[2-9]\\d{0,2}(?:[\\s.-]?\\d{1,5}){2,5})(?![\\w-]|\\.\\d)'),
-    keep: (v) => { const n = v.replace(/\D/g, '').length; return n >= 10 && n <= 15 && !/555[\s.-]?01\d\d$/.test(v); } },
+    // v3: NANP area codes and exchanges start with 2-9 (SVG path "123 456 7890" is not a phone).
+    keep: (v) => { const n = v.replace(/\D/g, '').length; if (n < 10 || n > 15 || /555[\s.-]?01\d\d$/.test(v)) return false;
+      if (v.startsWith('+') && !/^\+1[\s.-]?\(?\d/.test(v)) return true;
+      const d = v.replace(/\D/g, '').slice(-10); return /^[2-9]\d\d[2-9]/.test(d); } },
   { id: 'home_path', label: 'Home folder path (username)', severity: 'low',
     re: g('(?:/home/|/Users/)([A-Za-z0-9._-]+)|[A-Za-z]:\\\\{1,2}Users\\\\{1,2}([^\\\\/\\s"\']+)', 'g'), group: [1, 2],
     keep: (v) => !GENERIC_USERS.has(v.toLowerCase()) && !/^[%$<{~*]/.test(v) },
