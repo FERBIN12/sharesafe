@@ -10,3 +10,6 @@ PLAN.md
 STATE.md
 test-results/
 __pycache__/
+*.mov
+*.mkv
+*.mp3

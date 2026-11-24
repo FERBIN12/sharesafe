@@ -44,3 +44,21 @@ function parseTiff(t) {
     return { lat, lon };
   } catch { return null; }
 }
+
+// Copy of a JPEG with every APP1 (Exif/XMP) segment removed, so location and camera metadata are gone.
+export function stripExif(b) {
+  if (!isJpeg(b)) return b;
+  const keep = [b.subarray(0, 2)];
+  let p = 2;
+  while (p + 4 <= b.length && b[p] === 0xff) {
+    const marker = b[p + 1];
+    if (marker === 0xda || marker === 0xd9) break; // image data follows: copy the rest untouched
+    const len = (b[p + 2] << 8) | b[p + 3];
+    if (marker !== 0xe1) keep.push(b.subarray(p, p + 2 + len));
+    p += 2 + len;
+  }
+  keep.push(b.subarray(p));
+  const out = new Uint8Array(keep.reduce((n, x) => n + x.length, 0));
+  let o = 0; for (const x of keep) { out.set(x, o); o += x.length; }
+  return out;
+}

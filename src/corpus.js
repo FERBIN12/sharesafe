@@ -340,7 +340,7 @@ T.fixturesPy = (r, p, root) => {
   return d.done();
 };
 
-function jpegExif(r, gps, bigEndian) {
+export function jpegExif(r, gps, bigEndian) {
   // Minimal JPEG: SOI, APP1 Exif (IFD0 with Make + optional GPS IFD), EOI.
   const le = !bigEndian;
   const tiff = [];
@@ -434,9 +434,9 @@ export function makeCorpus(seed = 1, nProjects = 40) {
   return { files: files.map(({ path, content }) => ({ path, content })), labels: files.flatMap((f) => f.labels) };
 }
 
-// The bundled demo project for the "Try sample" button.
+// The bundled demo project for the "Try sample" button. Seed chosen so the sample trips all 16 detectors.
 export function makeSample() {
-  const r = rng(20261123);
+  const r = rng(20261439);
   return makeProject(r, 'homework-project').map(({ path, content }) => ({ path, content }));
 }
 

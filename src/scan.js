@@ -2,11 +2,12 @@
 import { DETECTORS, ALL, KNOWN_EXAMPLES, sensitiveFileName } from './detectors.js';
 import { readExifGps, isJpeg } from './exif.js';
 
-export const VERSION = 'v3';
+export const VERSION = 'v3.1';
 
 // v2: a finding whose span sits inside a more specific finding is dropped (a Stripe key inside SECRET=... is one finding, not two).
 const RANK = { generic_secret: 1, email: 1, phone: 1, home_path: 1, git_remote: 2 };
 const rank = (id) => RANK[id] || 3;
+const REDACTION_TAG = /^\[REDACTED-[A-Z-]+\]/;
 
 function lineStarts(text) {
   const s = [0];
@@ -36,7 +37,8 @@ export function scanText(text, path = '') {
       for (const gi of groups) {
         if (m[gi] !== undefined) { start = m.index + m[0].indexOf(m[gi]); value = m[gi]; break; }
       }
-      if (!value) continue;
+      // v3.1: our own redaction tag is not a leak (C:\Users\[REDACTED-HOME-PATH] re-matched as a username).
+      if (!value || REDACTION_TAG.test(value)) continue;
       const end = start + value.length;
       const ls = starts[lineOf(starts, start) - 1];
       const le = text.indexOf('\n', start); const lineText = text.slice(ls, le === -1 ? text.length : le);
@@ -98,3 +100,34 @@ export function summarize(results) {
   return s;
 }
 export { SEV };
+
+// The line a finding sits on, as segments [{text, masked}], with EVERY secret on that line masked
+// (not only the one being shown), trimmed to about `width` characters around `focus`.
+export function maskedLine(text, findings, focus, width = 140) {
+  if (focus.start < 0 || text == null) return [{ text: focus.masked, masked: true }];
+  const ls = text.lastIndexOf('\n', focus.start - 1) + 1;
+  let le = text.indexOf('\n', focus.start); if (le === -1) le = text.length;
+  const spans = findings.filter((f) => f.start >= 0 && f.start < le && f.end > ls).sort((a, b) => a.start - b.start);
+  const segs = []; let pos = ls, focusAt = 0;
+  for (const f of spans) {
+    if (f.start < pos) continue;
+    if (f.start > pos) segs.push({ text: text.slice(pos, f.start), masked: false });
+    if (f === focus) focusAt = segs.reduce((n, s) => n + s.text.length, 0);
+    segs.push({ text: f.masked, masked: true, focus: f === focus });
+    pos = Math.min(f.end, le); if (f.end > le) { pos = le; break; }
+  }
+  if (pos < le) segs.push({ text: text.slice(pos, le), masked: false });
+  // Trim plain text only, never cut through a masked segment.
+  let from = Math.max(0, focusAt - Math.floor(width / 3)), to = from + width, at = 0;
+  const out = [];
+  for (const s of segs) {
+    const a = at, b = at + s.text.length; at = b;
+    if (s.masked) { if (b > from && a < to || s.focus) out.push(s); continue; }
+    const lo = Math.max(a, from), hi = Math.min(b, to);
+    if (hi > lo) out.push({ text: s.text.slice(lo - a, hi - a), masked: false });
+  }
+  if (out.length && !out[0].masked) out[0] = { ...out[0], text: out[0].text.replace(/^\s+/, '') };
+  if (from > 0) out.unshift({ text: '…', masked: false });
+  if (to < at) out.push({ text: '…', masked: false });
+  return out;
+}

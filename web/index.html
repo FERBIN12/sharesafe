@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<title>ShareSafe: check a project for secrets before you share it</title>
+<meta name="description" content="Drop a file, folder or zip and see every API key, password, email, phone number, home path and photo location inside it. Runs 100% on your device.">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>ShareSafe</a>
+    <span class="device-pill" title="No uploads. The page blocks all network requests.">On device only</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="hero-text">
+      <h1>Look inside before you hit send.</h1>
+      <p class="lede">Drop a file, a folder or a <code>.zip</code>. ShareSafe lists every API key, password, email address,
+        phone number, home-folder username and photo location hiding inside it, then gives you a cleaned copy.</p>
+    </div>
+    <aside class="privacy" aria-label="Privacy">
+      <h2>Your files never leave this tab</h2>
+      <p>Everything runs in JavaScript on your device. There is no server and no upload. The page's security policy
+        sets <code>connect-src 'none'</code>, so the browser blocks every network request it could make.
+        Once loaded, it works with Wi-Fi off.</p>
+    </aside>
+  </section>
+
+  <section id="drop" class="drop" tabindex="0" aria-label="Drop files, a folder or a zip here">
+    <div class="drop-inner">
+      <p class="drop-title">Drop files, a folder or a .zip here</p>
+      <p class="drop-sub">Text files, code, notebooks, logs, configs and JPEG photos are checked. Nothing is uploaded.</p>
+      <div class="actions">
+        <label class="btn primary">Choose files<input id="pick-files" type="file" multiple hidden></label>
+        <label class="btn">Choose a folder<input id="pick-folder" type="file" webkitdirectory multiple hidden></label>
+        <button id="sample" class="btn ghost" type="button">Try a sample project</button>
+      </div>
+    </div>
+  </section>
+
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+
+  <section id="results" class="results" hidden>
+    <div class="results-head">
+      <div>
+        <p class="eyebrow" id="source-name"></p>
+        <h2 id="verdict"></h2>
+      </div>
+      <div class="actions">
+        <button id="dl-zip" class="btn primary" type="button">Download cleaned .zip</button>
+        <button id="reset" class="btn ghost" type="button">Scan something else</button>
+      </div>
+    </div>
+
+    <dl class="stats" id="stats"></dl>
+    <div class="sevbar" id="sevbar" aria-hidden="true"></div>
+
+    <div class="filters" role="group" aria-label="Filter by severity">
+      <button class="chip on" data-sev="all" type="button">All</button>
+      <button class="chip" data-sev="high" type="button">High</button>
+      <button class="chip" data-sev="medium" type="button">Medium</button>
+      <button class="chip" data-sev="low" type="button">Low</button>
+    </div>
+
+    <div id="files"></div>
+    <details id="clean-files" class="clean-files"><summary></summary><ul></ul></details>
+    <p class="cleaned-note">The cleaned .zip replaces each finding with a tag like <code>[REDACTED-AWS-ACCESS-KEY]</code>,
+      strips EXIF metadata (including GPS) from photos, leaves out files that should never be shared (<code>.env</code>,
+      private keys, shell history, <code>.netrc</code>) and adds <code>SHARESAFE_REPORT.txt</code> listing every change.
+      Values are masked on screen and never shown in full.</p>
+  </section>
+
+  <section class="how">
+    <h2>How do I know it works?</h2>
+    <p>Every detector is scored against a labeled, fully synthetic test corpus: 1,570 files and 4,838 planted leaks
+      across three splits, including 13 file shapes written after the detectors were frozen. Current build:
+      0 false positives, 0 misses on all three. The first version caught about 92% of leaks, but about half of its alarms were false;
+      the fixes that got it here are written up, with numbers, in the
+      <a href="https://github.com/FERBIN12/sharesafe/blob/main/docs/ITERATIONS.md" rel="noreferrer">iteration log</a>.</p>
+    <p class="fine">Synthetic data scores higher than real life. Treat ShareSafe as a careful second pair of eyes, not a guarantee.</p>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <span>ShareSafe <span id="version"></span> by Ferbin Richard. MIT licensed.</span>
+  <a href="https://github.com/FERBIN12/sharesafe" rel="noreferrer">Source on GitHub</a>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

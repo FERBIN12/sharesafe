@@ -1,0 +1,1 @@
+zip 37.3 MB compressed, 50.0 MB uncompressed, 57303 files, 175668 findings, 6.98 s -> 7.2 MB/s uncompressed (5.3 MB/s of zip), Node v24.22.3. Command: node tools/bench.mjs 50, run 2026-11-23 on a 16-thread Linux laptop with other jobs running (load average 3.7).
